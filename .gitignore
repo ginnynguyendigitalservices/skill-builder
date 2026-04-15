@@ -1,0 +1,9 @@
+.claude/settings.local.json
+.claude/logs/
+.DS_Store
+Thumbs.db
+*.log
+*.tmp
+node_modules/
+.env
+.env.local
