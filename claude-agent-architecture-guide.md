@@ -1060,6 +1060,36 @@ Use the API when building applications that consume skills programmatically, pro
 
 ---
 
+## 14. Continuity & Gating Patterns
+
+### Pattern: Nested work-unit scaffold
+
+Root-level project scaffolding (HANDOFF + CHANGELOG + CLAUDE.md + sessions/) stops at the project root. Deep-structure projects do their real work several folders down (one application run, one interview round, one course module, one experiment), where there is no local continuity — so session summaries pile into a project-wide bin and a re-entering agent has no deterministic file to read. The pattern gives each **work unit** its own *thin* scaffold:
+
+- **Thin variant, not the full root scaffold**: a **≤15-line pointer `CLAUDE.md`** (auto-loads on entry, points UP to parent rules, never duplicates them — tininess is what stops nested CLAUDE.md files from stacking context), a `HANDOFF.md` with a `Parent:` breadcrumb, and `sessions/`. No CHANGELOG (a per-run folder doesn't ship semver), no memory/ unless needed.
+- **Two-hop navigation contract, never a search**: *breadcrumb up* (unit HANDOFF names its parent), *index down* (parent HANDOFF keeps a `## Active work units` list), *deterministic entry* (the work-unit skill hard-codes "read `<unit>/HANDOFF.md` first").
+- **Auto-stamp so it can't reoccur**: the skill that **mints** the work unit stamps the sub-scaffold at creation (not a remembered manual step); a manual `--subunit` command is the retrofit fallback. A skill that creates a multi-session output folder without stamping is the failure mode.
+- **Reuse domain-specific continuity**: if a skill already has a fit-for-purpose continuity file, name it as the read-first doc rather than bolting a generic HANDOFF beside it.
+- **Only real work units qualify** — per-run/per-company/per-module folders, not `references/` or asset dumps. Test: "would an agent open a fresh session rooted here and need to know what's in flight?"
+
+**Why it's worth a pattern entry**: continuity that lives next to the work (and is auto-stamped) is what makes deep-structure projects resumable without reloading the whole project history — and the thin-pointer constraint keeps the navigation aid from becoming a context tax.
+
+**Reference shape**: a bootstrap template ships a `_subunit/` sub-template; a bootstrap command stamps it inside an existing project (`--subunit <path>`), and the project-level rules document the convention. A deep-structure consumer (e.g. an interview-prep pipeline) can reuse its existing per-round index file as the unit HANDOFF rather than adding a second one.
+
+### Pattern: Internal-armour gate — don't re-verify upstream-verified facts
+
+When a pipeline has an early stage that does rigorous, expensive verification (a calculations-defence sheet that locks defensible claims with sourced math), downstream stages that *consume* those facts should **reference, not re-derive**. The naive design re-runs a validation/voice gate on every downstream artifact, which (a) adds latency for zero new safety and (b) risks the downstream re-derivation disagreeing with the locked source. The pattern:
+
+- **Classify the artifact by readership.** Externally-shared prose (cover letters, outreach, proposals sent to a third party) goes through the full external gate. **Internal armour** — material only the operator reads to prepare themselves (interview kits, defence sheets, drill sheets) — does NOT go through the external voice/AI-tell/tone gate; those checks add latency with no payoff for a private doc.
+- **Single source of truth for verified facts.** The stage that first verified a number *owns* it. Downstream stages cite it verbatim and never recompute or re-fact-check it. A figure that isn't in the source-of-truth gets flagged `⚠️ unverified` rather than invented.
+- **Keep only the cheap, high-value checks** on internal artifacts: attribution correctness + a reference cross-check against the source-of-truth. Drop the rest.
+
+**Why it's worth a pattern entry**: "fact-check everything, every stage" feels safe but is the slowness people complain about; the hard checking should happen once, upstream, and propagate by reference. Reorienting around readership-class + single-source-of-truth makes downstream generation fast without losing correctness.
+
+**Reference shape**: an interview-prep pipeline whose kits are internal armour (no external voice-gate; only attribution + a reference cross-check against the upstream defence sheet); adapter stages that consume verified facts return an empty voice-check request. Related anti-pattern: a code-oriented, fact-forcing PreToolUse hook that fires on *every* write — including internal markdown — adds friction with no safety payoff. Scope such a gate to real code files (by extension), or disable it for trusted internal edits via an env flag.
+
+---
+
 ## 15. Source References
 
 These are the primary sources this guide draws from. Consult them for deeper context:
